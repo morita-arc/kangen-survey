@@ -181,6 +181,69 @@ function movesOnDate(date) {
     .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
 }
 
+function movesInPeriod(from, to) {
+  return state.stockMoves
+    .filter(m => m.date >= from && m.date <= to)
+    .slice()
+    .sort((a, b) => (a.date + a.createdAt).localeCompare(b.date + b.createdAt));
+}
+
+function historyPeriodRange(period, date) {
+  const key = date || todayKey();
+  if (period === 'week') {
+    const from = dateKey(startOfWeek(new Date(key + 'T12:00:00'), state.settings.weekStart));
+    const to = shiftDateKey(from, 6);
+    return { from: from, to: to, label: reportDateLabel(from) + ' 〜 ' + reportDateLabel(to) };
+  }
+  if (period === 'month') {
+    const d = new Date(key + 'T12:00:00');
+    const from = dateKey(new Date(d.getFullYear(), d.getMonth(), 1));
+    const to = dateKey(new Date(d.getFullYear(), d.getMonth() + 1, 0));
+    return { from: from, to: to, label: d.getFullYear() + '年' + (d.getMonth() + 1) + '月' };
+  }
+  return { from: key, to: key, label: reportDateLabel(key) };
+}
+
+function shiftHistoryPeriod(period, date, direction) {
+  const key = date || todayKey();
+  if (period === 'month') {
+    const d = new Date(key + 'T12:00:00');
+    return dateKey(new Date(d.getFullYear(), d.getMonth() + direction, 1));
+  }
+  return shiftDateKey(key, period === 'week' ? direction * 7 : direction);
+}
+
+function inventoryPeriodSummary(from, to) {
+  const moves = movesInPeriod(from, to);
+  const map = new Map();
+  moves.forEach(m => {
+    if (!map.has(m.productId)) {
+      map.set(m.productId, { initial: 0, returned: 0, out: 0, adjust: 0, count: 0 });
+    }
+    const entry = map.get(m.productId);
+    const qty = Number(m.qty) || 0;
+    if (m.type === 'in') entry.initial += qty;
+    else if (m.type === 'return') entry.returned += qty;
+    else if (m.type === 'out') entry.out += qty;
+    else if (m.type === 'adjust') entry.adjust += qty;
+    entry.count++;
+  });
+  const before = shiftDateKey(from, -1);
+  return sortedProducts(true).map(p => {
+    const entry = map.get(p.id) || { initial: 0, returned: 0, out: 0, adjust: 0, count: 0 };
+    return {
+      product: p,
+      initial: entry.initial,
+      returned: entry.returned,
+      out: entry.out,
+      adjust: entry.adjust,
+      start: stockQty(p.id, before),
+      end: stockQty(p.id, to),
+      moveCount: entry.count
+    };
+  }).filter(x => x.moveCount > 0);
+}
+
 function customerProvideHistory(customerId, customerName) {
   return state.stockMoves
     .filter(m => m.type === 'out' && ((customerId && m.customerId === customerId) || (!m.customerId && customerNameClean(m.customerName) === customerNameClean(customerName))))

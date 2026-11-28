@@ -21,7 +21,8 @@ const view = {
   productHistoryId: '',
   calendar: null,
   calendarLoading: false,
-  invHistoryDate: todayKey()
+  invHistoryDate: todayKey(),
+  invHistoryPeriod: 'day'
 };
 
 const SCREEN_TITLES = {

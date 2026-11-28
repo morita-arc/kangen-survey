@@ -837,33 +837,75 @@ async function sendDailyReportToChatWork() {
   }
 }
 
+function historyMoveList(moves, showDate) {
+  return '<ul class="move-list history-list">' + moves.map(m => {
+    const p = getProduct(m.productId);
+    return '<li class="move-row">' + typeBadge(m.type) +
+      '<span class="move-main">' + (showDate ? esc(reportDateLabel(m.date)) + ' ' : '') +
+      esc(p ? p.name : '（不明）') +
+      ' <strong>' + moveQtyText(m) + '</strong>' + esc(p ? p.unit : '') + '</span>' +
+      '<span class="move-meta">' + esc(m.customerName ? customerLabel(m.customerName) : '') +
+      (m.memo ? (m.customerName ? ' ・ ' : '') + esc(m.memo) : '') + '</span>' +
+      '<span class="move-time">' + esc(fmtTime(m.createdAt)) + '</span>' +
+      '<span class="move-actions">' +
+        '<button class="btn small" data-act="move-edit" data-value="' + esc(m.id) + '">編集</button>' +
+        '<button class="btn small ghost danger-text" data-act="move-delete" data-value="' + esc(m.id) + '">削除</button>' +
+      '</span>' +
+    '</li>';
+  }).join('') + '</ul>';
+}
+
+function historySummaryTable(rows) {
+  if (!rows.length) return '<p class="empty">この期間の在庫変動はありません。</p>';
+  return '<div class="ledger-table-wrap"><table class="ledger-table">' +
+    '<thead><tr><th>商品</th><th>期初</th><th>回収</th><th>提供</th><th>調整</th><th>期末</th></tr></thead><tbody>' +
+    rows.map(r => {
+      const p = r.product;
+      const replenished = r.returned + r.initial;
+      const initialNote = r.initial ? '<span class="muted small"> 初期+' + r.initial + '</span>' : '';
+      return '<tr><td>' + esc(p.name) + initialNote + '</td>' +
+        '<td>' + r.start + esc(p.unit) + '</td>' +
+        '<td>' + replenished + esc(p.unit) + '</td>' +
+        '<td>' + r.out + esc(p.unit) + '</td>' +
+        '<td>' + (r.adjust > 0 ? '+' : '') + r.adjust + '</td>' +
+        '<td>' + r.end + esc(p.unit) + '</td></tr>';
+    }).join('') + '</tbody></table></div>' +
+    '<p class="muted small">期初＋回収（初期在庫を含む）−提供＋調整＝期末</p>';
+}
+
 function invHistoryView() {
   const date = view.invHistoryDate || todayKey();
-  const moves = movesOnDate(date).slice().reverse();
-  return '' +
+  const period = view.invHistoryPeriod || 'day';
+  const range = historyPeriodRange(period, date);
+  const moves = period === 'day'
+    ? movesOnDate(date).slice().reverse()
+    : movesInPeriod(range.from, range.to).slice().reverse();
+  const prevLabel = period === 'day' ? '前日' : period === 'week' ? '前週' : '前月';
+  const nextLabel = period === 'day' ? '翌日' : period === 'week' ? '翌週' : '翌月';
+  const todayLabel = period === 'day' ? '今日' : period === 'week' ? '今週' : '今月';
+  const segmented = '<div class="filter-row"><div class="segmented history-period">' +
+    [['day', '日'], ['week', '週'], ['month', '月']].map(pair =>
+      '<button class="' + (period === pair[0] ? 'on' : '') + '" data-act="history-period" data-value="' + pair[0] + '">' + pair[1] + '</button>').join('') +
+    '</div></div>';
+  const summary = period === 'day' ? '' :
+    '<section class="panel"><div class="panel-head"><h2>' + (period === 'week' ? '週間の在庫変動' : '月間の在庫変動') + '</h2>' +
+      '<span class="muted small">動きのあった商品</span></div>' +
+      historySummaryTable(inventoryPeriodSummary(range.from, range.to)) + '</section>';
+  const detail = period === 'day'
+    ? (moves.length ? historyMoveList(moves, false) : '<div class="empty-state"><p>この日の記録はありません。</p></div>')
+    : (moves.length
+      ? '<section class="panel"><details class="guide"><summary>期間内の記録をすべて見る（' + moves.length + '件）</summary>' +
+        historyMoveList(moves, true) + '</details></section>'
+      : '');
+  return segmented +
     '<div class="date-nav">' +
-      '<button class="btn small" data-act="history-shift" data-value="-1">‹ 前日</button>' +
-      '<span class="date-label">' + esc(reportDateLabel(date)) + '</span>' +
-      '<button class="btn small" data-act="history-shift" data-value="1">翌日 ›</button>' +
-      '<button class="btn small ghost" data-act="history-today">今日</button>' +
+      '<button class="btn small" data-act="history-shift" data-value="-1">‹ ' + prevLabel + '</button>' +
+      '<span class="date-label">' + esc(range.label) + '</span>' +
+      '<button class="btn small" data-act="history-shift" data-value="1">' + nextLabel + ' ›</button>' +
+      '<button class="btn small ghost" data-act="history-today">' + todayLabel + '</button>' +
     '</div>' +
-    (moves.length
-      ? '<ul class="move-list history-list">' + moves.map(m => {
-          const p = getProduct(m.productId);
-          return '<li class="move-row">' + typeBadge(m.type) +
-            '<span class="move-main">' + esc(p ? p.name : '（不明）') +
-            ' <strong>' + moveQtyText(m) + '</strong>' + esc(p ? p.unit : '') + '</span>' +
-            '<span class="move-meta">' + esc(m.customerName ? customerLabel(m.customerName) : '') +
-            (m.memo ? (m.customerName ? ' ・ ' : '') + esc(m.memo) : '') + '</span>' +
-            '<span class="move-time">' + esc(fmtTime(m.createdAt)) + '</span>' +
-            '<span class="move-actions">' +
-              '<button class="btn small" data-act="move-edit" data-value="' + esc(m.id) + '">編集</button>' +
-              '<button class="btn small ghost danger-text" data-act="move-delete" data-value="' + esc(m.id) + '">削除</button>' +
-            '</span>' +
-          '</li>';
-        }).join('') + '</ul>'
-      : '<div class="empty-state"><p>この日の記録はありません。</p></div>') +
-    '<p class="muted small">記録を削除すると在庫も再計算されます。</p>';
+    summary + detail +
+    '<p class="muted small">記録を削除すると在庫も再計算されます。備品も履歴には含まれます。</p>';
 }
 
 function handleInventoryClick(e) {
@@ -933,6 +975,7 @@ function handleInventoryClick(e) {
       break;
     case 'inv-history':
       view.invHistoryDate = todayKey();
+      view.invHistoryPeriod = 'day';
       setScreen('invhistory');
       break;
     case 'qty-inc':
@@ -973,7 +1016,11 @@ function handleInventoryClick(e) {
     case 'report-copy': copyReport(); break;
     case 'report-chatwork': sendDailyReportToChatWork(); break;
     case 'history-shift':
-      view.invHistoryDate = shiftDateKey(view.invHistoryDate || todayKey(), Number(value));
+      view.invHistoryDate = shiftHistoryPeriod(view.invHistoryPeriod || 'day', view.invHistoryDate || todayKey(), Number(value));
+      render();
+      break;
+    case 'history-period':
+      view.invHistoryPeriod = value;
       render();
       break;
     case 'history-today':
