@@ -70,13 +70,24 @@ function confirmDialog(title, message, okLabel, okStyle) {
           '</div>' +
         '</div>' +
       '</div>';
-    const done = v => { $('#modal-root').innerHTML = ''; resolve(v === '1'); };
+    const done = v => {
+      confirmDialog._done = null;
+      $('#modal-root').innerHTML = '';
+      resolve(v === '1');
+    };
     confirmDialog._done = done;
   });
 }
 
 function closeModal(value) {
-  if (confirmDialog._done) confirmDialog._done(value);
+  const done = confirmDialog._done;
+  confirmDialog._done = null;
+  if (done) {
+    done(value);
+    return;
+  }
+  const root = $('#modal-root');
+  if (root) root.innerHTML = '';
 }
 
 let pendingScrollReset = false;
