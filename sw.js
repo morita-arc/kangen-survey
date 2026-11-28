@@ -1,4 +1,4 @@
-const CACHE = 'kangen-survey-v2.4.0';
+const CACHE = 'kangen-survey-v2.5.0';
 const ASSETS = [
   './',
   './index.html',

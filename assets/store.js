@@ -1,6 +1,6 @@
 /* 保存・集計用データ管理 */
 const STORE_KEY = 'kangen-survey-v1';
-const APP_VERSION = '2.4.0';
+const APP_VERSION = '2.5.0';
 
 const SHEET_COLUMNS = [
   { key: 'id', label: '送信ID' },
@@ -214,6 +214,29 @@ function updateCustomer(customer) {
   else state.customers.push(customer);
   saveState();
 }
+
+function renameCustomer(id, name) {
+  const customer = getCustomer(id);
+  if (!customer) return { ok: false, reason: '顧客が見つかりません' };
+  const newName = normName(name);
+  if (!newName) return { ok: false, reason: 'お名前を入力してください' };
+  const duplicate = state.customers.find(c => c.id !== id && normName(c.name) === newName);
+  if (duplicate) return { ok: false, reason: '同じ名前の顧客が登録されています' };
+  const oldName = customer.name;
+  const oldClean = normName(oldName).replace(/\s*様$/, '');
+  customer.name = newName;
+  state.submissions.forEach(s => {
+    if (s.customerId === id) s.customerName = newName;
+  });
+  state.stockMoves.forEach(m => {
+    if (m.customerId === id) m.customerName = newName;
+    else if (m.type === 'out' && !m.customerId && oldClean && normName(m.customerName).replace(/\s*様$/, '') === oldClean) m.customerName = newName;
+  });
+  if (state.draft && state.draft.customerId === id) state.draft.customerName = newName;
+  saveState();
+  return { ok: true, customer: customer, oldName: oldName };
+}
+
 
 function getCustomer(id) {
   return state.customers.find(c => c.id === id) || null;

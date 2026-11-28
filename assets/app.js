@@ -287,6 +287,7 @@ function detailView() {
       '</div>' +
       '<div class="detail-actions">' +
         '<button class="btn primary" data-act="start-customer" data-value="' + esc(c.id) + '">アンケートを開始</button>' +
+        '<button class="btn" data-act="edit-customer-name" data-value="' + esc(c.id) + '">名前を編集</button>' +
         '<button class="btn ghost danger-text" data-act="delete-customer" data-value="' + esc(c.id) + '">削除</button>' +
       '</div>' +
       (c.lastAnswers && c.lastAnswers.vip && Object.keys(c.lastAnswers.vip).length
@@ -414,6 +415,42 @@ function submitNewCustomer() {
   } else {
     roomChooser({ id: uid('cus'), name: name, lastAnswers: {}, visits: 0, lastVisitAt: null, room: 'std' });
   }
+}
+
+function editCustomerNameDialog() {
+  const c = getCustomer(view.detailId);
+  if (!c) return;
+  $('#modal-root').innerHTML =
+    '<div class="modal-backdrop" data-act="modal-close" data-value="0">' +
+      '<div class="modal">' +
+        '<h2>顧客名を変更</h2>' +
+        '<p class="muted">回答履歴・提供履歴の表示名も一緒に変更されます。</p>' +
+        '<label class="field"><span>お名前</span>' +
+        '<input id="edit-customer-name" class="input" type="text" autocomplete="off" value="' + esc(c.name) + '"></label>' +
+        '<div class="modal-actions">' +
+          '<button class="btn ghost" data-act="modal-close" data-value="0">キャンセル</button>' +
+          '<button class="btn primary" data-act="save-customer-name" data-value="' + esc(c.id) + '">保存する</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  setTimeout(() => {
+    const el = $('#edit-customer-name');
+    if (el) { el.focus(); el.select(); }
+  }, 50);
+}
+
+function submitCustomerNameEdit(id) {
+  const input = $('#edit-customer-name');
+  const name = input ? input.value : '';
+  const res = renameCustomer(id, name);
+  if (!res.ok) {
+    toast(res.reason);
+    if (input) input.focus();
+    return;
+  }
+  $('#modal-root').innerHTML = '';
+  toast('顧客名を変更しました');
+  render();
 }
 
 function switchRoomDialog() {
@@ -1115,6 +1152,8 @@ function bindEvents() {
       case 'start': setScreen('picker'); break;
       case 'new-customer': newCustomerDialog(); break;
       case 'create-customer': submitNewCustomer(); break;
+      case 'edit-customer-name': editCustomerNameDialog(); break;
+      case 'save-customer-name': submitCustomerNameEdit(value); break;
       case 'modal-close': {
         const isBackdrop = target.classList.contains('modal-backdrop');
         if (isBackdrop && e.target !== target) break;
@@ -1287,6 +1326,10 @@ function bindEvents() {
     if (e.key === 'Enter' && e.target && e.target.id === 'new-name') {
       e.preventDefault();
       submitNewCustomer();
+    }
+    if (e.key === 'Enter' && e.target && e.target.id === 'edit-customer-name') {
+      e.preventDefault();
+      submitCustomerNameEdit(view.detailId);
     }
     if (e.key === 'Escape' && $('#modal-root').innerHTML) {
       closeModal('0');
