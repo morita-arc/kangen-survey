@@ -626,6 +626,8 @@ body:has(.entry-footer) .main { padding-bottom: 220px; }
 
 @media print {
   .topbar, .tabbar, .stats-actions, .filter-row, .toast, .survey-footer { display: none !important; }
+  .date-nav .btn, .history-list .move-actions { display: none !important; }
+  details.guide > summary { display: none !important; }
   body { background: #fff; }
   .main { max-width: none; padding: 0; }
   .panel { break-inside: avoid; box-shadow: none; }

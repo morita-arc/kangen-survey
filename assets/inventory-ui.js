@@ -904,8 +904,27 @@ function invHistoryView() {
       '<button class="btn small" data-act="history-shift" data-value="1">' + nextLabel + ' ›</button>' +
       '<button class="btn small ghost" data-act="history-today">' + todayLabel + '</button>' +
     '</div>' +
+    '<div class="stats-actions">' +
+      '<button class="btn" data-act="history-csv">CSV出力</button>' +
+      '<button class="btn" data-act="history-print">PDF / 印刷</button>' +
+    '</div>' +
     summary + detail +
     '<p class="muted small">記録を削除すると在庫も再計算されます。備品も履歴には含まれます。</p>';
+}
+
+function exportInventoryHistoryCsv() {
+  const period = view.invHistoryPeriod || 'day';
+  const date = view.invHistoryDate || todayKey();
+  const data = inventoryHistoryCsv(period, date);
+  if (!data.count) { toast('この期間の記録がありません'); return; }
+  downloadFile(data.filename, data.csv);
+  toast('在庫履歴のCSVを出力しました（' + data.count + '件）');
+}
+
+function printInventoryHistory() {
+  const details = document.querySelector('#main details');
+  if (details) details.open = true;
+  setTimeout(() => window.print(), 50);
 }
 
 function handleInventoryClick(e) {
@@ -1023,6 +1042,8 @@ function handleInventoryClick(e) {
       view.invHistoryPeriod = value;
       render();
       break;
+    case 'history-csv': exportInventoryHistoryCsv(); break;
+    case 'history-print': printInventoryHistory(); break;
     case 'history-today':
       view.invHistoryDate = todayKey();
       render();

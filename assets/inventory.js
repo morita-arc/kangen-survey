@@ -244,6 +244,47 @@ function inventoryPeriodSummary(from, to) {
   }).filter(x => x.moveCount > 0);
 }
 
+function inventoryHistoryTime(iso) {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+}
+
+function inventoryHistoryCsv(period, date) {
+  const range = historyPeriodRange(period, date);
+  const moves = movesInPeriod(range.from, range.to);
+  const summary = inventoryPeriodSummary(range.from, range.to);
+  const periodLabel = period === 'week' ? '週間（土〜金）' : period === 'month' ? '月間' : '日別';
+  const lines = [];
+  lines.push(['期間', range.label].map(csvEscape).join(','));
+  lines.push(['集計単位', periodLabel].map(csvEscape).join(','));
+  lines.push('');
+  lines.push('商品別集計');
+  lines.push(['商品', 'カテゴリ', '期初', '回収', '初期在庫', '提供', '調整', '期末', '単位'].map(csvEscape).join(','));
+  summary.forEach(r => {
+    const p = r.product;
+    lines.push([
+      p.name, p.category, r.start, r.returned, r.initial, r.out, r.adjust, r.end, p.unit
+    ].map(csvEscape).join(','));
+  });
+  lines.push('');
+  lines.push('明細');
+  lines.push(['日付', '時刻', '種別', '商品', 'カテゴリ', '数量', '単位', '顧客', 'メモ', '記録ID'].map(csvEscape).join(','));
+  moves.forEach(m => {
+    const p = getProduct(m.productId);
+    const qty = m.type === 'out' ? -m.qty : m.qty;
+    lines.push([
+      m.date, inventoryHistoryTime(m.createdAt), STOCK_TYPE_LABELS[m.type] || m.type,
+      p ? p.name : '（不明）', p ? p.category : '', qty, p ? p.unit : '',
+      m.customerName ? customerLabel(m.customerName) : '', m.memo || '', m.id || ''
+    ].map(csvEscape).join(','));
+  });
+  let filename = '在庫履歴_' + range.from;
+  if (period === 'week') filename += '_' + range.to;
+  else if (period === 'month') filename = '在庫履歴_' + range.from.slice(0, 7);
+  return { filename: filename + '.csv', csv: lines.join('\r\n'), count: moves.length, range: range, summary: summary };
+}
+
 function customerProvideHistory(customerId, customerName) {
   return state.stockMoves
     .filter(m => m.type === 'out' && ((customerId && m.customerId === customerId) || (!m.customerId && customerNameClean(m.customerName) === customerNameClean(customerName))))
